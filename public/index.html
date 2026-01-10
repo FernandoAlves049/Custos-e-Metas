@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Custos e Metas - Controle Financeiro</title>
+    <link rel="stylesheet" href="css/style.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Import Map for Firebase Modular SDK -->
+    <script type="importmap">
+    {
+      "imports": {
+        "firebase/app": "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js"
+      }
+    }
+    </script>
+</head>
+<body>
+
+    <!-- Authentication Screen -->
+    <div id="auth-screen">
+        <div class="auth-card">
+            <h1>Custos e Metas</h1>
+            <p>Assuma o controle da sua vida financeira.</p>
+            <button id="login-btn" class="btn-google">
+                <svg width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/><path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"/><path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"/><path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571c0.001-0.001,0.002-0.001,0.003-0.002l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z"/></svg>
+                Entrar com Google
+            </button>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="app">
+        <header>
+            <div class="user-info">
+                <h2>Olá, <span id="user-name">Usuário</span></h2>
+            </div>
+            <button id="logout-btn" class="btn-logout">Sair</button>
+        </header>
+
+        <!-- Dashboard Summary -->
+        <div class="dashboard-grid">
+            
+            <!-- Salary Card -->
+            <div class="card">
+                <h3>
+                    Salário
+                    <button class="add-btn" style="width: 24px; height: 24px; font-size:1rem;" onclick="document.getElementById('modal-salary').classList.add('active')">✎</button>
+                </h3>
+                <div class="card-value" id="dash-salary">R$ 0,00</div>
+                <small id="dash-salary-date" class="text-light">Recebimento: --</small>
+            </div>
+
+            <!-- Balance Card -->
+            <div class="card">
+                <h3>Saldo Estimado</h3>
+                <div class="card-value" id="dash-balance">R$ 0,00</div>
+                <small class="text-light">Fim do mês</small>
+            </div>
+
+            <!-- Expenses Card -->
+            <div class="card">
+                <h3>Gastos Fixos Mensais</h3>
+                <div class="card-value negative" id="dash-expenses">R$ 0,00</div>
+                <small class="text-light" id="dash-subs-count">0 assinaturas</small>
+            </div>
+
+            <!-- Credit Card -->
+            <div class="card">
+                <h3>Cartão de Crédito</h3>
+                <div class="card-value negative" id="dash-cc-total">R$ 0,00</div>
+                <div id="cc-progress-container" style="margin-top: 10px; background: #e2e8f0; height: 6px; border-radius: 3px;">
+                    <div id="cc-progress-bar" style="width: 0%; background: var(--warning); height: 100%; border-radius: 3px;"></div>
+                </div>
+                <small id="cc-limit-info" class="text-light">0% do limite</small>
+            </div>
+
+            <!-- Savings -->
+            <div class="card">
+                <h3>Guardado</h3>
+                <div class="card-value positive" id="dash-savings">R$ 0,00</div>
+                <small class="text-light">Total acumulado</small>
+            </div>
+
+            <!-- Loans -->
+            <div class="card">
+                <h3>Emprestado (A receber)</h3>
+                <div class="card-value warning" id="dash-loans" style="color: var(--warning)">R$ 0,00</div>
+                <small id="dash-loans-overdue" class="text-light" style="color: var(--danger)">0 vencidos</small>
+            </div>
+
+        </div>
+
+        <!-- Charts Section -->
+        <div class="dashboard-grid">
+            <div class="chart-container">
+                <canvas id="chart-distribution"></canvas>
+            </div>
+            <div class="chart-container">
+                <canvas id="chart-evolution"></canvas>
+            </div>
+        </div>
+
+        <!-- Details Sections with Actions -->
+        
+        <!-- Savings List -->
+        <section class="feature-section">
+            <div class="section-header">
+                <h3>Dinheiro Guardado</h3>
+                <button class="add-btn" onclick="document.getElementById('modal-savings').classList.add('active')">+</button>
+            </div>
+            <ul class="item-list" id="list-savings">
+                <!-- JS Populated -->
+            </ul>
+        </section>
+
+        <!-- Subscriptions List -->
+        <section class="feature-section">
+            <div class="section-header">
+                <h3>Assinaturas & Fixos</h3>
+                <button class="add-btn" onclick="document.getElementById('modal-subs').classList.add('active')">+</button>
+            </div>
+            <ul class="item-list" id="list-subs">
+                <!-- JS Populated -->
+            </ul>
+        </section>
+        
+        <!-- Loans List -->
+        <section class="feature-section">
+            <div class="section-header">
+                <h3>Empréstimos Pessoais</h3>
+                <button class="add-btn" onclick="document.getElementById('modal-loans').classList.add('active')">+</button>
+            </div>
+            <ul class="item-list" id="list-loans">
+                <!-- JS Populated -->
+            </ul>
+        </section>
+
+         <!-- Credit Card List / Config -->
+         <section class="feature-section">
+            <div class="section-header">
+                <h3>Cartão de Crédito - Lançamentos</h3>
+                <div>
+                     <button class="add-btn" style="display:inline-flex; background: #64748b;" onclick="document.getElementById('modal-cc-config').classList.add('active')">⚙</button>
+                     <button class="add-btn" style="display:inline-flex; margin-left: 5px;" onclick="document.getElementById('modal-cc-expense').classList.add('active')">+</button>
+                </div>
+            </div>
+            <ul class="item-list" id="list-cc">
+                <!-- JS Populated -->
+            </ul>
+        </section>
+
+    </div>
+
+    <!-- Modals -->
+
+    <!-- Modal Salary -->
+    <div id="modal-salary" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="this.parentElement.parentElement.classList.remove('active')">&times;</span>
+            <h3>Configurar Salário</h3>
+            <form id="form-salary">
+                <div class="form-group">
+                    <label>Salário Bruto</label>
+                    <input type="number" id="salary-amount" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>Dia de Recebimento</label>
+                    <input type="number" id="salary-date" min="1" max="31" required>
+                </div>
+                <button type="submit" class="primary">Salvar</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Savings -->
+    <div id="modal-savings" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="this.parentElement.parentElement.classList.remove('active')">&times;</span>
+            <h3>Adicionar Valor Guardado</h3>
+            <form id="form-savings">
+                <div class="form-group">
+                    <label>Tipo</label>
+                    <select id="savings-type">
+                        <option value="reserva">Reserva de Emergência</option>
+                        <option value="investimento">Investimento</option>
+                        <option value="objetivo">Objetivo Específico</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Descrição/Local</label>
+                    <input type="text" id="savings-name" placeholder="Ex: Nubank, Tesouro, Viagem" required>
+                </div>
+                <div class="form-group">
+                    <label>Valor</label>
+                    <input type="number" id="savings-amount" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>Meta</label>
+                    <input type="number" id="savings-goal" step="0.01" placeholder="Opcional">
+                </div>
+                <button type="submit" class="primary">Guardar</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Subscriptions -->
+    <div id="modal-subs" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="this.parentElement.parentElement.classList.remove('active')">&times;</span>
+            <h3>Nova Assinatura / Gasto Fixo</h3>
+            <form id="form-subs">
+                <div class="form-group">
+                    <label>Serviço / Assinatura</label>
+                    <div class="icon-grid" id="subs-service-grid"></div>
+                    <input type="hidden" id="subs-service-select">
+                </div>
+                <div class="form-group" id="subs-name-group">
+                    <label>Nome (se não listado acima)</label>
+                    <input type="text" id="subs-name" placeholder="Ex: Academia, Escola">
+                </div>
+                <div class="form-group">
+                    <label>Valor Mensal</label>
+                    <input type="number" id="subs-amount" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>Dia da Cobrança</label>
+                    <input type="number" id="subs-date" min="1" max="31" required>
+                </div>
+                <div class="form-group">
+                    <label>Categoria</label>
+                    <select id="subs-category">
+                        <option value="streaming">Streaming/Entretenimento</option>
+                        <option value="moradia">Moradia</option>
+                        <option value="contas">Contas (Luz/Água)</option>
+                        <option value="educacao">Educação</option>
+                        <option value="outros">Outros</option>
+                    </select>
+                </div>
+                <button type="submit" class="primary">Adicionar</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Loans -->
+    <div id="modal-loans" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="this.parentElement.parentElement.classList.remove('active')">&times;</span>
+            <h3>Registrar Empréstimo</h3>
+            <form id="form-loans">
+                <div class="form-group">
+                    <label>Nome da Pessoa</label>
+                    <input type="text" id="loan-person" required>
+                </div>
+                <div class="form-group">
+                    <label>Valor Emprestado</label>
+                    <input type="number" id="loan-amount" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>Data do Empréstimo</label>
+                    <input type="date" id="loan-date" required>
+                </div>
+                <div class="form-group">
+                    <label>Data Limite (Previsão)</label>
+                    <input type="date" id="loan-due-date" required>
+                </div>
+                <button type="submit" class="primary">Registrar</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal CC Config -->
+    <div id="modal-cc-config" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="this.parentElement.parentElement.classList.remove('active')">&times;</span>
+            <h3>Configurar Cartão de Crédito</h3>
+            <form id="form-cc-config">
+                <div class="form-group">
+                    <label>Banco / Emissor</label>
+                    <select id="cc-bank-select">
+                     div class="icon-grid" id="cc-bank-grid"></div>
+                    <input type="hidden" id="cc-bank-select"
+                <div class="form-group">
+                    <label>Nome do Cartão (Apelido)</label>
+                    <input type="text" id="cc-name" placeholder="Ex: Roxinho">
+                </div>
+                <div class="form-group">
+                    <label>Limite Total</label>
+                    <input type="number" id="cc-limit" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>Dia do Fechamento</label>
+                    <input type="number" id="cc-close-day" min="1" max="31" required>
+                </div>
+                <div class="form-group">
+                    <label>Dia do Vencimento</label>
+                    <input type="number" id="cc-due-day" min="1" max="31" required>
+                </div>
+                <button type="submit" class="primary">Salvar Configuração</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal CC Expense -->
+    <div id="modal-cc-expense" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="this.parentElement.parentElement.classList.remove('active')">&times;</span>
+            <h3>Novo Gasto no Cartão</h3>
+            <form id="form-cc-expense">
+                <div class="form-group">
+                    <label>Descrição</label>
+                    <input type="text" id="cc-exp-desc" required>
+                </div>
+                <div class="form-group">
+                    <label>Valor Total</label>
+                    <input type="number" id="cc-exp-amount" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>Parcelas</label>
+                    <input type="number" id="cc-exp-installments" value="1" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label>Categoria</label>
+                    <select id="cc-exp-category">
+                        <option value="alimentacao">Alimentação</option>
+                        <option value="transporte">Transporte</option>
+                        <option value="compras">Compras</option>
+                        <option value="lazer">Lazer</option>
+                        <option value="outros">Outros</option>
+                    </select>
+                </div>
+                <button type="submit" class="primary">Lançar Compra</button>
+            </form>
+        </div>
+    </div>
+
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>
